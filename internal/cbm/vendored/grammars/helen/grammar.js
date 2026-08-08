@@ -157,6 +157,7 @@ module.exports = grammar({
       $._definition,
       $.expression_statement,
       $.assignment_statement,
+      $.shared_let_statement,
       $.if_statement,
       $.for_statement,
       $.while_statement,
@@ -172,6 +173,16 @@ module.exports = grammar({
     ),
 
     expression_statement: $ => prec(1, $._expression),
+
+    // ── Shared let: module-level shared variable ─────────────────
+
+    shared_let_statement: $ => seq(
+      'shared', 'let',
+      field('name', $.identifier),
+      optional(seq(':', field('type', $._type))),
+      '=',
+      field('value', $._expression),
+    ),
 
     // ── Assignment: target = value ────────────────────────────────
 
@@ -376,7 +387,13 @@ module.exports = grammar({
 
     // ── Arguments ────────────────────────────────────────────────
 
-    argument_list: $ => seq('(', commaSep($._expression), ')'),
+    argument_list: $ => seq('(', commaSep(choice($.named_argument, $._expression)), ')'),
+
+    named_argument: $ => seq(
+      field('name', $.identifier),
+      '=',
+      field('value', $._expression),
+    ),
 
     // ── Block ────────────────────────────────────────────────────
 
@@ -412,7 +429,7 @@ module.exports = grammar({
       'match',
       field('value', $._expression),
       '{',
-      repeat($.match_case),
+      repeat(choice($.match_case, $.match_default)),
       '}',
     ),
 
@@ -423,11 +440,16 @@ module.exports = grammar({
       field('body', $.block),
     ),
 
+    match_default: $ => seq(
+      'default',
+      field('body', $.block),
+    ),
+
     match_expression: $ => prec.right(seq(
       'match',
       field('value', $._expression),
       '{',
-      repeat1($.match_expr_case),
+      repeat1(choice($.match_expr_case, $.match_default)),
       '}',
     )),
 
@@ -664,7 +686,7 @@ module.exports = grammar({
     resume_clause: $ => seq(
       'resume',
       '(',
-      $.string,
+      $._expression,
       ')',
     ),
 

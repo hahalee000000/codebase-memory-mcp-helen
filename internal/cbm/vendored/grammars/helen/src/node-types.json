@@ -196,6 +196,10 @@
         "named": true
       },
       {
+        "type": "shared_let_statement",
+        "named": true
+      },
+      {
         "type": "throw_statement",
         "named": true
       },
@@ -509,6 +513,10 @@
       "types": [
         {
           "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "named_argument",
           "named": true
         }
       ]
@@ -1619,6 +1627,22 @@
     }
   },
   {
+    "type": "match_default",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "match_expr_case",
     "named": true,
     "fields": {
@@ -1690,6 +1714,10 @@
       "required": true,
       "types": [
         {
+          "type": "match_default",
+          "named": true
+        },
+        {
           "type": "match_expr_case",
           "named": true
         }
@@ -1717,6 +1745,10 @@
       "types": [
         {
           "type": "match_case",
+          "named": true
+        },
+        {
+          "type": "match_default",
           "named": true
         }
       ]
@@ -1780,6 +1812,32 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "named_argument",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -2098,7 +2156,7 @@
       "required": true,
       "types": [
         {
-          "type": "string",
+          "type": "_expression",
           "named": true
         }
       ]
@@ -2117,6 +2175,42 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "shared_let_statement",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_type",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -2674,6 +2768,10 @@
   {
     "type": "continue_statement",
     "named": true
+  },
+  {
+    "type": "default",
+    "named": false
   },
   {
     "type": "description",
