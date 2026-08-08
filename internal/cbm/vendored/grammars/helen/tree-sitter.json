@@ -1,0 +1,14 @@
+{
+  "grammars": [
+    {
+      "name": "helen",
+      "camelCase": true,
+      "scope": "source.helen",
+      "file-types": ["helen"],
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0"
+  }
+}

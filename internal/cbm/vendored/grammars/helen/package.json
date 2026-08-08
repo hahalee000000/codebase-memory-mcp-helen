@@ -1,0 +1,13 @@
+{
+  "name": "tree-sitter-helen",
+  "version": "0.1.0",
+  "description": "Helen grammar for tree-sitter",
+  "main": "bindings/node",
+  "tree-sitter": [
+    {
+      "scope": "source.helen",
+      "file-types": ["helen"],
+      "highlights": "queries/highlights.scm"
+    }
+  ]
+}
