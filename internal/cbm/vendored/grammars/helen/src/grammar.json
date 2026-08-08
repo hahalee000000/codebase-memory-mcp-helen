@@ -37,7 +37,14 @@
           },
           {
             "type": "PATTERN",
-            "value": "[^*]*\\*+([^/*][^*]*\\*+)*"
+            "value": "[^*]*\\*+"
+          },
+          {
+            "type": "REPEAT",
+            "content": {
+              "type": "PATTERN",
+              "value": "[^/*][^*]*\\*+"
+            }
           },
           {
             "type": "STRING",
@@ -48,7 +55,7 @@
     },
     "identifier": {
       "type": "PATTERN",
-      "value": "[^\\p{Z}\\p{P}\\p{S}\\p{N}\\p{M}\\p{C}\\p{White_Space}][^\\p{Z}\\p{P}\\p{S}\\p{C}\\p{White_Space}]*"
+      "value": "[A-Za-z_\\p{L}\\p{Nl}][A-Za-z0-9_\\p{L}\\p{Nl}\\p{Mn}\\p{Mc}\\p{Nd}]*"
     },
     "_literal": {
       "type": "CHOICE",
@@ -134,11 +141,19 @@
                 },
                 {
                   "type": "PATTERN",
-                  "value": "\\\\[nrt\\\\'\"0]"
+                  "value": "\\\\[nrt\\\\'\"0abefv]"
+                },
+                {
+                  "type": "PATTERN",
+                  "value": "\\\\x[0-9a-fA-F]{1,2}"
                 },
                 {
                   "type": "PATTERN",
                   "value": "\\\\u[0-9a-fA-F]{4}"
+                },
+                {
+                  "type": "PATTERN",
+                  "value": "\\\\U[0-9a-fA-F]{8}"
                 }
               ]
             }
@@ -201,43 +216,16 @@
       ]
     },
     "true": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "true"
-        },
-        {
-          "type": "STRING",
-          "value": "真"
-        }
-      ]
+      "type": "STRING",
+      "value": "true"
     },
     "false": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "false"
-        },
-        {
-          "type": "STRING",
-          "value": "假"
-        }
-      ]
+      "type": "STRING",
+      "value": "false"
     },
     "null": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "null"
-        },
-        {
-          "type": "STRING",
-          "value": "空"
-        }
-      ]
+      "type": "STRING",
+      "value": "null"
     },
     "_type": {
       "type": "CHOICE",
@@ -248,11 +236,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "list_type"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "map_type"
+          "name": "generic_type"
         },
         {
           "type": "SYMBOL",
@@ -305,63 +289,63 @@
         }
       ]
     },
-    "list_type": {
+    "generic_type": {
       "type": "SEQ",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "list"
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
         },
         {
           "type": "STRING",
           "value": "<"
         },
         {
-          "type": "SYMBOL",
-          "name": "_type"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_type"
+            },
+            {
+              "type": "REPEAT",
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": ","
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_type"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ","
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "STRING",
           "value": ">"
         }
       ]
-    },
-    "list": {
-      "type": "STRING",
-      "value": "list"
-    },
-    "map_type": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "SYMBOL",
-          "name": "map"
-        },
-        {
-          "type": "STRING",
-          "value": "<"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_type"
-        },
-        {
-          "type": "STRING",
-          "value": ","
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_type"
-        },
-        {
-          "type": "STRING",
-          "value": ">"
-        }
-      ]
-    },
-    "map": {
-      "type": "STRING",
-      "value": "map"
     },
     "optional_type": {
       "type": "PREC",
@@ -604,6 +588,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "assignment_statement"
+        },
+        {
+          "type": "SYMBOL",
           "name": "if_statement"
         },
         {
@@ -653,8 +641,58 @@
       ]
     },
     "expression_statement": {
-      "type": "SYMBOL",
-      "name": "_expression"
+      "type": "PREC",
+      "value": 1,
+      "content": {
+        "type": "SYMBOL",
+        "name": "_expression"
+      }
+    },
+    "assignment_statement": {
+      "type": "PREC_RIGHT",
+      "value": -1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "target",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_assign_target"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "="
+          },
+          {
+            "type": "FIELD",
+            "name": "value",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_expression"
+            }
+          }
+        ]
+      }
+    },
+    "_assign_target": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "identifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "index_expression"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "access_expression"
+        }
+      ]
     },
     "_definition": {
       "type": "CHOICE",
@@ -701,17 +739,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "fn"
-            },
-            {
-              "type": "STRING",
-              "value": "函数"
-            }
-          ]
+          "type": "STRING",
+          "value": "fn"
         },
         {
           "type": "FIELD",
@@ -779,17 +808,8 @@
           }
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "agent"
-            },
-            {
-              "type": "STRING",
-              "value": "智能体"
-            }
-          ]
+          "type": "STRING",
+          "value": "agent"
         },
         {
           "type": "FIELD",
@@ -1039,17 +1059,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "description"
-            },
-            {
-              "type": "STRING",
-              "value": "描述"
-            }
-          ]
+          "type": "STRING",
+          "value": "description"
         },
         {
           "type": "SYMBOL",
@@ -1061,17 +1072,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "model"
-            },
-            {
-              "type": "STRING",
-              "value": "模型"
-            }
-          ]
+          "type": "STRING",
+          "value": "model"
         },
         {
           "type": "SYMBOL",
@@ -1083,17 +1085,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "temperature"
-            },
-            {
-              "type": "STRING",
-              "value": "温度"
-            }
-          ]
+          "type": "STRING",
+          "value": "temperature"
         },
         {
           "type": "SYMBOL",
@@ -1105,17 +1098,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "max-turns"
-            },
-            {
-              "type": "STRING",
-              "value": "最大轮次"
-            }
-          ]
+          "type": "STRING",
+          "value": "max-turns"
         },
         {
           "type": "SYMBOL",
@@ -1127,17 +1111,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "max-tokens"
-            },
-            {
-              "type": "STRING",
-              "value": "最大tokens"
-            }
-          ]
+          "type": "STRING",
+          "value": "max-tokens"
         },
         {
           "type": "SYMBOL",
@@ -1149,17 +1124,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "tools"
-            },
-            {
-              "type": "STRING",
-              "value": "工具"
-            }
-          ]
+          "type": "STRING",
+          "value": "tools"
         },
         {
           "type": "STRING",
@@ -1175,17 +1141,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "transcript"
-            },
-            {
-              "type": "STRING",
-              "value": "记录"
-            }
-          ]
+          "type": "STRING",
+          "value": "transcript"
         },
         {
           "type": "SYMBOL",
@@ -1197,17 +1154,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "thinking-mode"
-            },
-            {
-              "type": "STRING",
-              "value": "思考模式"
-            }
-          ]
+          "type": "STRING",
+          "value": "thinking-mode"
         },
         {
           "type": "SYMBOL",
@@ -1219,17 +1167,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "reasoning-effort"
-            },
-            {
-              "type": "STRING",
-              "value": "推理强度"
-            }
-          ]
+          "type": "STRING",
+          "value": "reasoning-effort"
         },
         {
           "type": "SYMBOL",
@@ -1267,20 +1206,56 @@
             "type": "CHOICE",
             "members": [
               {
-                "type": "SYMBOL",
-                "name": "compression_setting"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "compression"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "string"
+                  }
+                ]
               },
               {
-                "type": "SYMBOL",
-                "name": "cache_aware_setting"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "cache-aware"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                ]
               },
               {
-                "type": "SYMBOL",
-                "name": "working_memory_setting"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "working-memory"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                ]
               },
               {
-                "type": "SYMBOL",
-                "name": "working_memory_tokens_setting"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "working-memory-tokens"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                ]
               }
             ]
           }
@@ -1291,73 +1266,12 @@
         }
       ]
     },
-    "compression_setting": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "compression"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "string"
-        }
-      ]
-    },
-    "cache_aware_setting": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "cache-aware"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_expression"
-        }
-      ]
-    },
-    "working_memory_setting": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "working-memory"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_expression"
-        }
-      ]
-    },
-    "working_memory_tokens_setting": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "working-memory-tokens"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_expression"
-        }
-      ]
-    },
     "prompt_definition": {
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "prompt"
-            },
-            {
-              "type": "STRING",
-              "value": "提示"
-            }
-          ]
+          "type": "STRING",
+          "value": "prompt"
         },
         {
           "type": "CHOICE",
@@ -1378,17 +1292,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "functions"
-            },
-            {
-              "type": "STRING",
-              "value": "功能"
-            }
-          ]
+          "type": "STRING",
+          "value": "functions"
         },
         {
           "type": "STRING",
@@ -1411,17 +1316,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "main"
-            },
-            {
-              "type": "STRING",
-              "value": "主程序"
-            }
-          ]
+          "type": "STRING",
+          "value": "main"
         },
         {
           "type": "SYMBOL",
@@ -1433,17 +1329,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "let"
-            },
-            {
-              "type": "STRING",
-              "value": "设"
-            }
-          ]
+          "type": "STRING",
+          "value": "let"
         },
         {
           "type": "FIELD",
@@ -1496,17 +1383,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "const"
-            },
-            {
-              "type": "STRING",
-              "value": "常量"
-            }
-          ]
+          "type": "STRING",
+          "value": "const"
         },
         {
           "type": "FIELD",
@@ -1589,6 +1467,10 @@
               },
               {
                 "type": "SYMBOL",
+                "name": "const_declaration"
+              },
+              {
+                "type": "SYMBOL",
                 "name": "function_declaration"
               }
             ]
@@ -1604,17 +1486,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "protocol"
-            },
-            {
-              "type": "STRING",
-              "value": "协议"
-            }
-          ]
+          "type": "STRING",
+          "value": "protocol"
         },
         {
           "type": "FIELD",
@@ -1645,17 +1518,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "fn"
-            },
-            {
-              "type": "STRING",
-              "value": "函数"
-            }
-          ]
+          "type": "STRING",
+          "value": "fn"
         },
         {
           "type": "FIELD",
@@ -1704,17 +1568,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "impl"
-            },
-            {
-              "type": "STRING",
-              "value": "实现"
-            }
-          ]
+          "type": "STRING",
+          "value": "impl"
         },
         {
           "type": "FIELD",
@@ -1725,17 +1580,8 @@
           }
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "for"
-            },
-            {
-              "type": "STRING",
-              "value": "对于"
-            }
-          ]
+          "type": "STRING",
+          "value": "for"
         },
         {
           "type": "FIELD",
@@ -1766,17 +1612,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "enum"
-            },
-            {
-              "type": "STRING",
-              "value": "枚举"
-            }
-          ]
+          "type": "STRING",
+          "value": "enum"
         },
         {
           "type": "FIELD",
@@ -2069,17 +1906,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "if"
-            },
-            {
-              "type": "STRING",
-              "value": "如果"
-            }
-          ]
+          "type": "STRING",
+          "value": "if"
         },
         {
           "type": "FIELD",
@@ -2104,17 +1932,8 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "else"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "否则"
-                    }
-                  ]
+                  "type": "STRING",
+                  "value": "else"
                 },
                 {
                   "type": "FIELD",
@@ -2146,17 +1965,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "for"
-            },
-            {
-              "type": "STRING",
-              "value": "循环"
-            }
-          ]
+          "type": "STRING",
+          "value": "for"
         },
         {
           "type": "FIELD",
@@ -2167,17 +1977,8 @@
           }
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "in"
-            },
-            {
-              "type": "STRING",
-              "value": "在...中"
-            }
-          ]
+          "type": "STRING",
+          "value": "in"
         },
         {
           "type": "FIELD",
@@ -2201,17 +2002,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "while"
-            },
-            {
-              "type": "STRING",
-              "value": "当"
-            }
-          ]
+          "type": "STRING",
+          "value": "while"
         },
         {
           "type": "FIELD",
@@ -2235,17 +2027,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "match"
-            },
-            {
-              "type": "STRING",
-              "value": "匹配"
-            }
-          ]
+          "type": "STRING",
+          "value": "match"
         },
         {
           "type": "FIELD",
@@ -2310,45 +2093,40 @@
       ]
     },
     "match_expression": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "match"
-            },
-            {
-              "type": "STRING",
-              "value": "匹配"
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "match"
+          },
+          {
+            "type": "FIELD",
+            "name": "value",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_expression"
             }
-          ]
-        },
-        {
-          "type": "FIELD",
-          "name": "value",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_expression"
+          },
+          {
+            "type": "STRING",
+            "value": "{"
+          },
+          {
+            "type": "REPEAT1",
+            "content": {
+              "type": "SYMBOL",
+              "name": "match_expr_case"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "}"
           }
-        },
-        {
-          "type": "STRING",
-          "value": "{"
-        },
-        {
-          "type": "REPEAT",
-          "content": {
-            "type": "SYMBOL",
-            "name": "match_expr_case"
-          }
-        },
-        {
-          "type": "STRING",
-          "value": "}"
-        }
-      ]
+        ]
+      }
     },
     "match_expr_case": {
       "type": "PREC",
@@ -2403,17 +2181,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "if"
-            },
-            {
-              "type": "STRING",
-              "value": "如果"
-            }
-          ]
+          "type": "STRING",
+          "value": "if"
         },
         {
           "type": "SYMBOL",
@@ -2492,17 +2261,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "return"
-            },
-            {
-              "type": "STRING",
-              "value": "返回"
-            }
-          ]
+          "type": "STRING",
+          "value": "return"
         },
         {
           "type": "CHOICE",
@@ -2519,46 +2279,19 @@
       ]
     },
     "break_statement": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "break"
-        },
-        {
-          "type": "STRING",
-          "value": "中断"
-        }
-      ]
+      "type": "STRING",
+      "value": "break"
     },
     "continue_statement": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "continue"
-        },
-        {
-          "type": "STRING",
-          "value": "继续"
-        }
-      ]
+      "type": "STRING",
+      "value": "continue"
     },
     "throw_statement": {
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "throw"
-            },
-            {
-              "type": "STRING",
-              "value": "抛出"
-            }
-          ]
+          "type": "STRING",
+          "value": "throw"
         },
         {
           "type": "SYMBOL",
@@ -2570,17 +2303,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "try"
-            },
-            {
-              "type": "STRING",
-              "value": "尝试"
-            }
-          ]
+          "type": "STRING",
+          "value": "try"
         },
         {
           "type": "FIELD",
@@ -2627,17 +2351,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "catch"
-            },
-            {
-              "type": "STRING",
-              "value": "捕获"
-            }
-          ]
+          "type": "STRING",
+          "value": "catch"
         },
         {
           "type": "FIELD",
@@ -2677,17 +2392,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "catch"
-            },
-            {
-              "type": "STRING",
-              "value": "捕获"
-            }
-          ]
+          "type": "STRING",
+          "value": "catch"
         },
         {
           "type": "FIELD",
@@ -2720,17 +2426,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "assert"
-            },
-            {
-              "type": "STRING",
-              "value": "断言"
-            }
-          ]
+          "type": "STRING",
+          "value": "assert"
         },
         {
           "type": "FIELD",
@@ -2771,17 +2468,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "import"
-            },
-            {
-              "type": "STRING",
-              "value": "导入"
-            }
-          ]
+          "type": "STRING",
+          "value": "import"
         },
         {
           "type": "CHOICE",
@@ -2800,17 +2488,8 @@
                       "type": "SEQ",
                       "members": [
                         {
-                          "type": "CHOICE",
-                          "members": [
-                            {
-                              "type": "STRING",
-                              "value": "as"
-                            },
-                            {
-                              "type": "STRING",
-                              "value": "别名"
-                            }
-                          ]
+                          "type": "STRING",
+                          "value": "as"
                         },
                         {
                           "type": "FIELD",
@@ -2833,8 +2512,12 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "STRING",
-                  "value": "std"
+                  "type": "FIELD",
+                  "name": "root",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
                 },
                 {
                   "type": "STRING",
@@ -2930,17 +2613,8 @@
                       "type": "SEQ",
                       "members": [
                         {
-                          "type": "CHOICE",
-                          "members": [
-                            {
-                              "type": "STRING",
-                              "value": "as"
-                            },
-                            {
-                              "type": "STRING",
-                              "value": "别名"
-                            }
-                          ]
+                          "type": "STRING",
+                          "value": "as"
                         },
                         {
                           "type": "FIELD",
@@ -2964,17 +2638,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "alias"
-            },
-            {
-              "type": "STRING",
-              "value": "别名"
-            }
-          ]
+          "type": "STRING",
+          "value": "alias"
         },
         {
           "type": "FIELD",
@@ -2985,17 +2650,8 @@
           }
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "as"
-            },
-            {
-              "type": "STRING",
-              "value": "别名"
-            }
-          ]
+          "type": "STRING",
+          "value": "as"
         },
         {
           "type": "FIELD",
@@ -3262,19 +2918,6 @@
                 {
                   "type": "STRING",
                   "value": "!"
-                },
-                {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "not"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "非"
-                    }
-                  ]
                 }
               ]
             }
@@ -3398,17 +3041,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "fn"
-            },
-            {
-              "type": "STRING",
-              "value": "函数"
-            }
-          ]
+          "type": "STRING",
+          "value": "fn"
         },
         {
           "type": "CHOICE",
@@ -3901,17 +3535,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "spawn"
-            },
-            {
-              "type": "STRING",
-              "value": "分生"
-            }
-          ]
+          "type": "STRING",
+          "value": "spawn"
         },
         {
           "type": "FIELD",
@@ -3943,17 +3568,8 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "resume"
-            },
-            {
-              "type": "STRING",
-              "value": "恢复会话"
-            }
-          ]
+          "type": "STRING",
+          "value": "resume"
         },
         {
           "type": "STRING",
@@ -3976,17 +3592,8 @@
         "type": "SEQ",
         "members": [
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "if"
-              },
-              {
-                "type": "STRING",
-                "value": "如果"
-              }
-            ]
+            "type": "STRING",
+            "value": "if"
           },
           {
             "type": "FIELD",
@@ -4011,17 +3618,8 @@
                 "type": "SEQ",
                 "members": [
                   {
-                    "type": "CHOICE",
-                    "members": [
-                      {
-                        "type": "STRING",
-                        "value": "else"
-                      },
-                      {
-                        "type": "STRING",
-                        "value": "否则"
-                      }
-                    ]
+                    "type": "STRING",
+                    "value": "else"
                   },
                   {
                     "type": "FIELD",
@@ -4061,17 +3659,8 @@
             "name": "_expression"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "as"
-              },
-              {
-                "type": "STRING",
-                "value": "别名"
-              }
-            ]
+            "type": "STRING",
+            "value": "as"
           },
           {
             "type": "SYMBOL",
@@ -4136,6 +3725,61 @@
     ],
     [
       "llm_act_expression"
+    ],
+    [
+      "assignment_statement"
+    ],
+    [
+      "expression_statement",
+      "binary_expression"
+    ],
+    [
+      "expression_statement",
+      "assignment_statement"
+    ],
+    [
+      "expression_statement",
+      "unary_expression"
+    ],
+    [
+      "expression_statement",
+      "call_expression"
+    ],
+    [
+      "expression_statement",
+      "pipe_expression"
+    ],
+    [
+      "expression_statement",
+      "access_expression"
+    ],
+    [
+      "expression_statement",
+      "index_expression"
+    ],
+    [
+      "expression_statement",
+      "type_cast_expression"
+    ],
+    [
+      "expression_statement",
+      "if_expression"
+    ],
+    [
+      "expression_statement",
+      "match_expression"
+    ],
+    [
+      "expression_statement",
+      "match_expr_case"
+    ],
+    [
+      "generic_type",
+      "named_type"
+    ],
+    [
+      "generic_type",
+      "_expression"
     ]
   ],
   "precedences": [],

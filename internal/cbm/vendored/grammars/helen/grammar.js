@@ -1,5 +1,5 @@
 // tree-sitter grammar for Helen — AI-native Agent programming language
-// Supports 99 bilingual keywords (48 English + 51 Chinese), CJK identifiers
+// v0.2: Fixed std import, added assignment, fixed empty map
 
 module.exports = grammar({
   name: 'helen',
@@ -25,6 +25,20 @@ module.exports = grammar({
     [$.match_expression, $.match_statement],
     [$.import_statement],
     [$.llm_act_expression],
+    [$.assignment_statement],
+    [$.expression_statement, $.binary_expression],
+    [$.expression_statement, $.assignment_statement],
+    [$.expression_statement, $.unary_expression],
+    [$.expression_statement, $.call_expression],
+    [$.expression_statement, $.pipe_expression],
+    [$.expression_statement, $.access_expression],
+    [$.expression_statement, $.index_expression],
+    [$.expression_statement, $.type_cast_expression],
+    [$.expression_statement, $.if_expression],
+    [$.expression_statement, $.match_expression],
+    [$.expression_statement, $.match_expr_case],
+    [$.generic_type, $.named_type],
+    [$.generic_type, $._expression],
   ],
 
   supertypes: $ => [
@@ -41,13 +55,16 @@ module.exports = grammar({
 
     line_comment: $ => token(seq('//', /[^\n]*/)),
 
-    block_comment: $ => token(seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/')),
+    block_comment: $ => token(seq(
+      '/*',
+      /[^*]*\*+/,
+      repeat(/[^/*][^*]*\*+/),
+      '/'
+    )),
 
     // ── Identifiers (CJK support) ────────────────────────────────
 
-    identifier: $ => /[^\p{Z}\p{P}\p{S}\p{N}\p{M}\p{C}\p{White_Space}][^\p{Z}\p{P}\p{S}\p{C}\p{White_Space}]*/,
-    // Simplified: any non-space, non-punctuation, non-symbol character sequence
-    // starting with a letter or underscore. CJK included via Unicode categories.
+    identifier: $ => /[A-Za-z_\p{L}\p{Nl}][A-Za-z0-9_\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}]*/,
 
     // ── Literals ─────────────────────────────────────────────────
 
@@ -74,8 +91,10 @@ module.exports = grammar({
       '"',
       repeat(choice(
         /[^"\\]/,
-        /\\[nrt\\'"0]/,
+        /\\[nrt\\'"0abefv]/,
+        /\\x[0-9a-fA-F]{1,2}/,
         /\\u[0-9a-fA-F]{4}/,
+        /\\U[0-9a-fA-F]{8}/,
       )),
       '"',
     )),
@@ -93,16 +112,15 @@ module.exports = grammar({
 
     template_interpolation: $ => seq('{{', $._expression, '}}'),
 
-    true: $ => choice('true', '真'),
-    false: $ => choice('false', '假'),
-    null: $ => choice('null', '空'),
+    true: $ => 'true',
+    false: $ => 'false',
+    null: $ => 'null',
 
     // ── Types ────────────────────────────────────────────────────
 
     _type: $ => choice(
       $.primitive_type,
-      $.list_type,
-      $.map_type,
+      $.generic_type,
       $.optional_type,
       $.union_type,
       $.literal_type,
@@ -113,11 +131,13 @@ module.exports = grammar({
 
     primitive_type: $ => choice('int', 'float', 'str', 'bool', 'void'),
 
-    list_type: $ => seq($.list, '<', $._type, '>'),
-    list: _ => 'list',
-
-    map_type: $ => seq($.map, '<', $._type, ',', $._type, '>'),
-    map: _ => 'map',
+    // Generic type: Name<T> or Name<K, V> (covers list<T>, map<K,V>, custom generics)
+    generic_type: $ => seq(
+      field('name', $.identifier),
+      '<',
+      commaSep1($._type),
+      '>',
+    ),
 
     optional_type: $ => prec(2, seq($._type, '?')),
 
@@ -136,6 +156,7 @@ module.exports = grammar({
     _statement: $ => choice(
       $._definition,
       $.expression_statement,
+      $.assignment_statement,
       $.if_statement,
       $.for_statement,
       $.while_statement,
@@ -150,7 +171,21 @@ module.exports = grammar({
       $.alias_statement,
     ),
 
-    expression_statement: $ => $._expression,
+    expression_statement: $ => prec(1, $._expression),
+
+    // ── Assignment: target = value ────────────────────────────────
+
+    assignment_statement: $ => prec.right(-1, seq(
+      field('target', $._assign_target),
+      '=',
+      field('value', $._expression),
+    )),
+
+    _assign_target: $ => choice(
+      $.identifier,
+      $.index_expression,
+      $.access_expression,
+    ),
 
     // ── Definitions ──────────────────────────────────────────────
 
@@ -168,7 +203,7 @@ module.exports = grammar({
 
     // fn name(params): ret_type { body }
     function_declaration: $ => seq(
-      choice('fn', '函数'),
+      'fn',
       field('name', $.identifier),
       optional($.parameter_list),
       optional(seq(':', field('return_type', $._type))),
@@ -178,7 +213,7 @@ module.exports = grammar({
     // agent Name(params) { declarations... }
     agent_declaration: $ => seq(
       repeat($.decorator),
-      choice('agent', '智能体'),
+      'agent',
       field('name', $.identifier),
       optional($.agent_parameter_list),
       field('body', $.agent_body),
@@ -214,54 +249,49 @@ module.exports = grammar({
       $.const_declaration,
     ),
 
-    description_decl: $ => seq(choice('description', '描述'), $.string),
-    model_decl: $ => seq(choice('model', '模型'), $._expression),
-    temperature_decl: $ => seq(choice('temperature', '温度'), $._expression),
-    max_turns_decl: $ => seq(choice('max-turns', '最大轮次'), $._expression),
-    max_tokens_decl: $ => seq(choice('max-tokens', '最大tokens'), $._expression),
-    tools_decl: $ => seq(choice('tools', '工具'), '=', $._expression),
-    transcript_decl: $ => seq(choice('transcript', '记录'), $.string),
-    thinking_mode_decl: $ => seq(choice('thinking-mode', '思考模式'), $._expression),
-    reasoning_effort_decl: $ => seq(choice('reasoning-effort', '推理强度'), $._expression),
+    description_decl: $ => seq('description', $.string),
+    model_decl: $ => seq('model', $._expression),
+    temperature_decl: $ => seq('temperature', $._expression),
+    max_turns_decl: $ => seq('max-turns', $._expression),
+    max_tokens_decl: $ => seq('max-tokens', $._expression),
+    tools_decl: $ => seq('tools', '=', $._expression),
+    transcript_decl: $ => seq('transcript', $.string),
+    thinking_mode_decl: $ => seq('thinking-mode', $._expression),
+    reasoning_effort_decl: $ => seq('reasoning-effort', $._expression),
     provider_decl: $ => seq('provider', $._expression),
 
     context_config: $ => seq(
       'context',
       '{',
       repeat(choice(
-        $.compression_setting,
-        $.cache_aware_setting,
-        $.working_memory_setting,
-        $.working_memory_tokens_setting,
+        seq('compression', $.string),
+        seq('cache-aware', $._expression),
+        seq('working-memory', $._expression),
+        seq('working-memory-tokens', $._expression),
       )),
       '}',
     ),
 
-    compression_setting: $ => seq('compression', $.string),
-    cache_aware_setting: $ => seq('cache-aware', $._expression),
-    working_memory_setting: $ => seq('working-memory', $._expression),
-    working_memory_tokens_setting: $ => seq('working-memory-tokens', $._expression),
-
     prompt_definition: $ => seq(
-      choice('prompt', '提示'),
+      'prompt',
       choice($.string, $.template_string),
     ),
 
     functions_block: $ => seq(
-      choice('functions', '功能'),
+      'functions',
       '{',
       repeat($.function_declaration),
       '}',
     ),
 
     main_block: $ => seq(
-      choice('main', '主程序'),
+      'main',
       $.block,
     ),
 
     // let name: type = value
     variable_declaration: $ => seq(
-      choice('let', '设'),
+      'let',
       field('name', $.identifier),
       optional(seq(':', field('type', $._type))),
       '=',
@@ -270,7 +300,7 @@ module.exports = grammar({
 
     // const name: type = value
     const_declaration: $ => seq(
-      choice('const', '常量'),
+      'const',
       field('name', $.identifier),
       optional(seq(':', field('type', $._type))),
       '=',
@@ -284,6 +314,7 @@ module.exports = grammar({
       '{',
       repeat(choice(
         $.variable_declaration,
+        $.const_declaration,
         $.function_declaration,
       )),
       '}',
@@ -291,7 +322,7 @@ module.exports = grammar({
 
     // protocol Name { fn signatures }
     protocol_declaration: $ => seq(
-      choice('protocol', '协议'),
+      'protocol',
       field('name', $.identifier),
       '{',
       repeat($.function_signature),
@@ -299,7 +330,7 @@ module.exports = grammar({
     ),
 
     function_signature: $ => seq(
-      choice('fn', '函数'),
+      'fn',
       field('name', $.identifier),
       optional($.parameter_list),
       optional(seq(':', $._type)),
@@ -307,9 +338,9 @@ module.exports = grammar({
 
     // impl Protocol for Type { fn implementations }
     impl_declaration: $ => seq(
-      choice('impl', '实现'),
+      'impl',
       field('protocol', $.identifier),
-      choice('for', '对于'),
+      'for',
       field('type', $.identifier),
       '{',
       repeat($.function_declaration),
@@ -318,7 +349,7 @@ module.exports = grammar({
 
     // enum Name { case A, case B }
     enum_declaration: $ => seq(
-      choice('enum', '枚举'),
+      'enum',
       field('name', $.identifier),
       '{',
       commaSep($.enum_case),
@@ -354,31 +385,31 @@ module.exports = grammar({
     // ── Control Flow ─────────────────────────────────────────────
 
     if_statement: $ => seq(
-      choice('if', '如果'),
+      'if',
       field('condition', $._expression),
       field('consequence', $.block),
       optional(seq(
-        choice('else', '否则'),
+        'else',
         field('alternative', choice($.block, $.if_statement)),
       )),
     ),
 
     for_statement: $ => seq(
-      choice('for', '循环'),
+      'for',
       field('variable', $.identifier),
-      choice('in', '在...中'),
+      'in',
       field('iterable', $._expression),
       field('body', $.block),
     ),
 
     while_statement: $ => seq(
-      choice('while', '当'),
+      'while',
       field('condition', $._expression),
       field('body', $.block),
     ),
 
     match_statement: $ => seq(
-      choice('match', '匹配'),
+      'match',
       field('value', $._expression),
       '{',
       repeat($.match_case),
@@ -392,13 +423,13 @@ module.exports = grammar({
       field('body', $.block),
     ),
 
-    match_expression: $ => seq(
-      choice('match', '匹配'),
+    match_expression: $ => prec.right(seq(
+      'match',
       field('value', $._expression),
       '{',
-      repeat($.match_expr_case),
+      repeat1($.match_expr_case),
       '}',
-    ),
+    )),
 
     match_expr_case: $ => prec(1, seq(
       'case',
@@ -409,7 +440,7 @@ module.exports = grammar({
       '}',
     )),
 
-    guard: $ => seq(choice('if', '如果'), $._expression),
+    guard: $ => seq('if', $._expression),
 
     _pattern: $ => choice(
       $.literal_pattern,
@@ -427,15 +458,15 @@ module.exports = grammar({
 
     // ── Jump Statements ──────────────────────────────────────────
 
-    return_statement: $ => seq(choice('return', '返回'), optional($._expression)),
-    break_statement: $ => choice('break', '中断'),
-    continue_statement: $ => choice('continue', '继续'),
-    throw_statement: $ => seq(choice('throw', '抛出'), $._expression),
+    return_statement: $ => seq('return', optional($._expression)),
+    break_statement: $ => 'break',
+    continue_statement: $ => 'continue',
+    throw_statement: $ => seq('throw', $._expression),
 
     // ── Try/Catch ────────────────────────────────────────────────
 
     try_statement: $ => seq(
-      choice('try', '尝试'),
+      'try',
       field('body', $.block),
       repeat($.catch_clause),
       optional($.catch_all),
@@ -443,14 +474,14 @@ module.exports = grammar({
     ),
 
     catch_clause: $ => seq(
-      choice('catch', '捕获'),
+      'catch',
       field('type', $.identifier),
       optional(field('name', $.identifier)),
       field('body', $.block),
     ),
 
     catch_all: $ => seq(
-      choice('catch', '捕获'),
+      'catch',
       field('body', $.block),
     ),
 
@@ -462,33 +493,33 @@ module.exports = grammar({
     // ── Assert ───────────────────────────────────────────────────
 
     assert_statement: $ => seq(
-      choice('assert', '断言'),
+      'assert',
       field('condition', $._expression),
       optional(seq(',', field('message', $._expression))),
     ),
 
     // ── Import ───────────────────────────────────────────────────
+    // import "file.helen" [as alias]
+    // import std.module.* | import std.module.{fn1, fn2} | import std.module as Alias
+    // NOTE: 'std' is NOT a keyword — it's just an identifier convention
 
     import_statement: $ => seq(
-      choice('import', '导入'),
+      'import',
       choice(
-        // File import: import "path" [as alias]
+        // File import: import "path/to/module.helen" [as alias]
         seq(
           $.string,
-          optional(seq(choice('as', '别名'), field('alias', $.identifier))),
+          optional(seq('as', field('alias', $.identifier))),
         ),
-        // Stdlib import forms
+        // Stdlib import: import std.module.xxx
         seq(
-          'std',
+          field('root', $.identifier),  // usually "std"
           '.',
           field('module', $.identifier),
           choice(
-            // Wildcard: import std.mod.*
-            seq('.', '*'),
-            // Selective: import std.mod.{fn1, fn2}
-            seq('.', '{', commaSep($.identifier), '}'),
-            // Namespace: import std.mod as Alias
-            seq(choice('as', '别名'), field('alias', $.identifier)),
+            seq('.', '*'),                              // wildcard
+            seq('.', '{', commaSep($.identifier), '}'), // selective
+            seq('as', field('alias', $.identifier)),    // namespace
           ),
         ),
       ),
@@ -497,9 +528,9 @@ module.exports = grammar({
     // ── Alias ────────────────────────────────────────────────────
 
     alias_statement: $ => seq(
-      choice('alias', '别名'),
+      'alias',
       field('canonical', $.identifier),
-      choice('as', '别名'),
+      'as',
       field('alias', $.identifier),
     ),
 
@@ -533,7 +564,7 @@ module.exports = grammar({
     ),
 
     unary_expression: $ => prec(5, seq(
-      field('op', choice('-', '!', choice('not', '非'))),
+      field('op', choice('-', '!')),
       field('operand', $._expression),
     )),
 
@@ -559,7 +590,7 @@ module.exports = grammar({
 
     // fn(params) { body } — lambda
     lambda_expression: $ => seq(
-      choice('fn', '函数'),
+      'fn',
       optional($.parameter_list),
       $.block,
     ),
@@ -574,7 +605,7 @@ module.exports = grammar({
     // [items]
     list_expression: $ => seq('[', commaSep($._expression), ']'),
 
-    // {"key": value}
+    // {"key": value} or {} for empty map
     map_expression: $ => seq('{', commaSep($.map_entry), '}'),
 
     map_entry: $ => seq(
@@ -624,26 +655,26 @@ module.exports = grammar({
 
     // spawn Agent(args) [resume("session_id")]
     spawn_expression: $ => seq(
-      choice('spawn', '分生'),
+      'spawn',
       field('agent', $.identifier),
       $.argument_list,
       optional($.resume_clause),
     ),
 
     resume_clause: $ => seq(
-      choice('resume', '恢复会话'),
+      'resume',
       '(',
       $.string,
       ')',
     ),
 
-    // if as expression (for ternary-like usage)
+    // if as expression
     if_expression: $ => prec.right(seq(
-      choice('if', '如果'),
+      'if',
       field('condition', $._expression),
       field('consequence', $.block),
       optional(seq(
-        choice('else', '否则'),
+        'else',
         field('alternative', choice($.block, $.if_expression)),
       )),
     )),
@@ -651,7 +682,7 @@ module.exports = grammar({
     // Type cast: expr as Type
     type_cast_expression: $ => prec.left(3, seq(
       $._expression,
-      choice('as', '别名'),
+      'as',
       $._type,
     )),
   },
